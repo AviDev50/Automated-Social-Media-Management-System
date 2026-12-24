@@ -1,0 +1,40 @@
+import express, { Request, Response, NextFunction } from "express";
+import cors from "cors";
+import helmet from "helmet";
+import cookieParser from "cookie-parser";
+
+import { env } from "./config/env.js";
+import authRoutes from "./modules/auth/auth.routes.js";
+
+const app = express();
+
+app.set("trust proxy", env.TRUST_PROXY);
+
+// Middlewares
+app.use(helmet());
+app.use(cors({ origin: env.CORS_ORIGIN, credentials: true }));
+app.use(express.json({ limit: "1mb" }));
+app.use(cookieParser());
+
+// Health Check
+app.get("/health", (_req: Request, res: Response) => {
+  res.status(200).json({ status: "ok", message: "Server is running" });
+});
+
+// Routes
+app.use("/api/v1/auth", authRoutes);
+
+// 404 + fallback error handler
+app.use((_req: Request, res: Response) => {
+  res.status(404).json({ message: "Route not found" });
+});
+app.use((err: any, _req: Request, res: Response, _next: NextFunction) => {
+  const status = err.status ?? 500;
+  if (status >= 500) console.error(err);
+  res.status(status).json({ message: status >= 500 ? "Something went wrong" : "Invalid request" });
+});
+
+// Start Server
+app.listen(env.PORT, () => {
+  console.log(`Server running on http://localhost:${env.PORT}`);
+});

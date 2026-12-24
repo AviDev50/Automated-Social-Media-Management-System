@@ -1,0 +1,183 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  ADMIN
+  CONTENT_MANAGER
+}
+enum Platform {
+  FACEBOOK
+  INSTAGRAM
+  LINKEDIN
+}
+enum MediaProvider {
+  CLOUDINARY
+  GOOGLE_DRIVE
+  EXTERNAL
+}
+enum PublishStatus {
+  DRAFT
+  SCHEDULED
+  QUEUED
+  PROCESSING
+  PUBLISHED
+  FAILED
+  NEEDS_REVIEW
+  CANCELLED
+}
+enum UserStatus{
+  active
+  inactive
+}
+
+model Organization {
+  id             String          @id @default(cuid())
+  name           String
+  timezone       String          @default("Asia/Kolkata")
+  createdAt      DateTime        @default(now())
+  memberships    Membership[]
+  socialAccounts SocialAccount[]
+  posts          Post[]
+  media          Media[]
+}
+
+model User {
+  id            String         @id @default(cuid())
+  name          String
+  email         String         @unique
+  passwordHash  String
+  isActive      Boolean        @default(true)
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+  status        UserStatus     @default(active)       
+  memberships   Membership[]
+  refreshTokens RefreshToken[]
+}
+
+model Membership {
+  userId         String
+  organizationId String
+  role           Role
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@id([userId, organizationId])
+}
+
+model RefreshToken {
+  id             String    @id @default(cuid())
+  userId         String
+  organizationId String
+  familyId       String
+  tokenHash      String    @unique
+  expiresAt      DateTime
+  revokedAt      DateTime?
+  createdAt      DateTime  @default(now())
+  user           User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([familyId])
+}
+
+model OAuthState {
+  stateHash      String   @id
+  userId         String
+  organizationId String
+  platform       Platform
+  expiresAt      DateTime
+}
+
+model SocialAccount {
+  id                    String         @id @default(cuid())
+  organizationId        String
+  platform              Platform
+  accountType           String
+  externalAccountId     String
+  displayName           String
+  accessTokenEncrypted  String         @db.Text
+  refreshTokenEncrypted String?        @db.Text
+  tokenExpiresAt        DateTime?
+  scopes                String         @db.Text
+  isActive              Boolean        @default(true)
+  connectedById         String
+  organization          Organization   @relation(fields: [organizationId], references: [id])
+  targets               PostPlatform[]
+
+  @@unique([organizationId, platform, externalAccountId])
+}
+
+model Post {
+  id             String         @id @default(cuid())
+  organizationId String
+  createdById    String
+  title          String
+  content        String         @db.Text
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+  organization   Organization   @relation(fields: [organizationId], references: [id])
+  targets        PostPlatform[]
+  media          PostMedia[]
+
+  @@index([organizationId, createdAt])
+}
+
+model PostPlatform {
+  id              String          @id @default(cuid())
+  postId          String
+  socialAccountId String
+  caption         String?         @db.Text
+  options         Json?
+  status          PublishStatus   @default(DRAFT)
+  scheduledAt     DateTime?
+  claimedAt       DateTime?
+  publishedAt     DateTime?
+  externalPostId  String?
+  lastError       String?         @db.Text
+  post            Post            @relation(fields: [postId], references: [id], onDelete: Cascade)
+  socialAccount   SocialAccount   @relation(fields: [socialAccountId], references: [id])
+  logs            PublishingLog[]
+
+  @@unique([postId, socialAccountId])
+  @@index([status, scheduledAt])
+}
+
+model Media {
+  id              String        @id @default(cuid())
+  organizationId  String
+  provider        MediaProvider
+  providerAssetId String?
+  url             String        @db.Text
+  mimeType        String
+  sizeBytes       BigInt?
+  durationSeconds Int?
+  createdById     String
+  organization    Organization  @relation(fields: [organizationId], references: [id])
+  posts           PostMedia[]
+}
+
+model PostMedia {
+  postId    String
+  mediaId   String
+  sortOrder Int    @default(0)
+  post      Post   @relation(fields: [postId], references: [id], onDelete: Cascade)
+  media     Media  @relation(fields: [mediaId], references: [id])
+
+  @@id([postId, mediaId])
+}
+
+model PublishingLog {
+  id             String        @id @default(cuid())
+  postPlatformId String
+  attemptNumber  Int
+  status         PublishStatus
+  errorCode      String?
+  errorMessage   String?       @db.Text
+  startedAt      DateTime      @default(now())
+  completedAt    DateTime?
+  target         PostPlatform  @relation(fields: [postPlatformId], references: [id], onDelete: Cascade)
+}
