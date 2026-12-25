@@ -10,7 +10,7 @@ const sha256 = (value: string) => createHash("sha256").update(value).digest("hex
 // unknown email par bhi verify chale, taaki timing se account pata na chale
 const dummyHash = argon2.hash(randomBytes(32).toString("hex"));
 
-async function issueTokens(userId: string, organizationId: string, familyId: string) {
+async function issueTokens(userId: string, organizationId: string | null, familyId: string) {
   const refreshToken = randomBytes(48).toString("base64url");
 
   await prisma.refreshToken.create({
@@ -39,15 +39,38 @@ async function revokeFamily(familyId: string) {
   });
 }
 
-export async function loginService(email: string, password: string, organizationId?: string) {
-  const user = await prisma.user.findUnique({ where: { email }, include: { memberships: true } });
-  const valid = await argon2.verify(user?.passwordHash ?? (await dummyHash), password);
-  const member = user?.memberships.find((m) => !organizationId || m.organizationId === organizationId);
+const STATUS_MESSAGE = {
+  PENDING: "Your account is waiting for admin approval",
+  REJECTED: "Your registration was rejected",
+  SUSPENDED: "Your account is suspended",
+};
 
-  if (!user?.isActive || !valid || !member) {
-    throw new AppError(401, "Invalid email or password");
-  }
-  return issueTokens(user.id, member.organizationId, randomUUID());
+export async function registerService(name: string, email: string, password: string) {
+  await prisma.user.create({
+    data: {
+      name,
+      email,
+      passwordHash: await argon2.hash(password),
+      memberships: { create: { role: "OWNER", organization: { create: { name } } } },
+    },
+  });
+}
+
+export async function loginService(email: string, password: string) {
+  const user = await prisma.user.findUnique({
+    where: { email },
+    include: { memberships: { include: { organization: true } } },
+  });
+  const valid = await argon2.verify(user?.passwordHash ?? (await dummyHash), password);
+  if (!user?.isActive || !valid) throw new AppError(401, "Invalid email or password");
+
+  if (user.isSuperAdmin) return issueTokens(user.id, null, randomUUID());
+
+  const organization = user.memberships[0]?.organization;
+  if (!organization) throw new AppError(401, "Invalid email or password");
+  if (organization.status !== "APPROVED") throw new AppError(403, STATUS_MESSAGE[organization.status]);
+
+  return issueTokens(user.id, organization.id, randomUUID());
 }
 
 export async function refreshTokenService(token: string) {
@@ -55,7 +78,7 @@ export async function refreshTokenService(token: string) {
 
   const row = await prisma.refreshToken.findUnique({
     where: { tokenHash: sha256(token) },
-    include: { user: { include: { memberships: true } } },
+    include: { user: { include: { memberships: { include: { organization: true } } } } },
   });
   if (!row || row.expiresAt < new Date()) throw invalid;
 
@@ -65,12 +88,14 @@ export async function refreshTokenService(token: string) {
     data: { revokedAt: new Date() },
   });
   if (count === 0) {
-    await revokeFamily(row.familyId); // purana token reuse hua, poora session band
+    await revokeFamily(row.familyId);
     throw invalid;
   }
 
-  const isMember = row.user.memberships.some((m) => m.organizationId === row.organizationId);
-  if (!row.user.isActive || !isMember) throw invalid;
+  const approved = row.user.memberships.some(
+    (m) => m.organizationId === row.organizationId && m.organization.status === "APPROVED",
+  );
+  if (!row.user.isActive || (!row.user.isSuperAdmin && !approved)) throw invalid;
 
   return issueTokens(row.userId, row.organizationId, row.familyId);
 }
