@@ -23,19 +23,19 @@ const registerSchema = z.object({
   password: z.string().min(8).max(128),
 });
 
+const tokenBodySchema = z.object({ refreshToken: z.string().min(1).max(200).optional() });
+
 // mobile app: refresh token body mein. web: sirf httpOnly cookie
-function sendTokens(res: Response, tokens: { accessToken: string; refreshToken: string }, inBody: boolean) {
-  if (inBody) {
-    return res.status(200).json({ data: tokens });
-  }
-  res.cookie(COOKIE_NAME, tokens.refreshToken, {
+function sendTokens<T extends { refreshToken: string }>(res: Response, result: T, inBody: boolean) {
+  if (inBody) return res.status(200).json({ data: result });
+
+  const { refreshToken, ...data } = result;
+  res.cookie(COOKIE_NAME, refreshToken, {
     ...cookieOptions,
     maxAge: env.REFRESH_TOKEN_TTL_DAYS * 86_400_000,
   });
-  return res.status(200).json({ data: { accessToken: tokens.accessToken } });
+  return res.status(200).json({ data });
 }
-
-const tokenBodySchema = z.object({ refreshToken: z.string().min(1).max(200).optional() });
 
 function readRefreshToken(req: Request) {
   const { refreshToken } = tokenBodySchema.parse(req.body ?? {});

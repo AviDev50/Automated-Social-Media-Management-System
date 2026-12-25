@@ -12,6 +12,7 @@ const dummyHash = argon2.hash(randomBytes(32).toString("hex"));
 
 async function issueTokens(userId: string, organizationId: string | null, familyId: string) {
   const refreshToken = randomBytes(48).toString("base64url");
+  const refreshTokenExpiresAt = new Date(Date.now() + env.REFRESH_TOKEN_TTL_DAYS * 86_400_000);
 
   await prisma.refreshToken.create({
     data: {
@@ -19,7 +20,7 @@ async function issueTokens(userId: string, organizationId: string | null, family
       organizationId,
       familyId,
       tokenHash: sha256(refreshToken),
-      expiresAt: new Date(Date.now() + env.REFRESH_TOKEN_TTL_DAYS * 86_400_000),
+      expiresAt: refreshTokenExpiresAt,
     },
   });
 
@@ -29,7 +30,13 @@ async function issueTokens(userId: string, organizationId: string | null, family
     algorithm: "HS256",
   });
 
-  return { accessToken, refreshToken };
+  return {
+    tokenType: "Bearer",
+    accessToken,
+    expiresIn: env.ACCESS_TOKEN_TTL_SECONDS,
+    refreshToken,
+    refreshTokenExpiresAt,
+  };
 }
 
 async function revokeFamily(familyId: string) {
@@ -64,13 +71,23 @@ export async function loginService(email: string, password: string) {
   const valid = await argon2.verify(user?.passwordHash ?? (await dummyHash), password);
   if (!user?.isActive || !valid) throw new AppError(401, "Invalid email or password");
 
-  if (user.isSuperAdmin) return issueTokens(user.id, null, randomUUID());
+  const profile = { id: user.id, name: user.name, email: user.email };
 
-  const organization = user.memberships[0]?.organization;
-  if (!organization) throw new AppError(401, "Invalid email or password");
-  if (organization.status !== "APPROVED") throw new AppError(403, STATUS_MESSAGE[organization.status]);
+  if (user.isSuperAdmin) {
+    const tokens = await issueTokens(user.id, null, randomUUID());
+    return { ...tokens, user: { ...profile, role: "SUPER_ADMIN", organizationId: null } };
+  }
 
-  return issueTokens(user.id, organization.id, randomUUID());
+  const membership = user.memberships[0];
+  if (!membership) throw new AppError(401, "Invalid email or password");
+
+  const { organization } = membership;
+  if (organization.status !== "APPROVED") {
+    throw new AppError(403, STATUS_MESSAGE[organization.status]);
+  }
+
+  const tokens = await issueTokens(user.id, organization.id, randomUUID());
+  return { ...tokens, user: { ...profile, role: membership.role, organizationId: organization.id } };
 }
 
 export async function refreshTokenService(token: string) {
