@@ -17,14 +17,17 @@ enum OrgStatus {
   REJECTED
   SUSPENDED
 }
+
 enum Platform {
   FACEBOOK
   INSTAGRAM
   LINKEDIN
 }
+
 enum MediaProvider {
   CLOUDINARY
 }
+
 enum PublishStatus {
   DRAFT
   SCHEDULED
@@ -50,6 +53,8 @@ model Organization {
   socialAccounts SocialAccount[]
   posts          Post[]
   media          Media[]
+
+  @@map("organizations")
 }
 
 model User {
@@ -63,6 +68,8 @@ model User {
   updatedAt     DateTime       @updatedAt
   memberships   Membership[]
   refreshTokens RefreshToken[]
+
+  @@map("users")
 }
 
 model Membership {
@@ -73,6 +80,7 @@ model Membership {
   organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
 
   @@id([userId, organizationId])
+  @@map("memberships")
 }
 
 model RefreshToken {
@@ -87,6 +95,7 @@ model RefreshToken {
   user           User      @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([familyId])
+  @@map("refresh_tokens")
 }
 
 model OAuthState {
@@ -95,6 +104,8 @@ model OAuthState {
   organizationId String
   platform       Platform
   expiresAt      DateTime
+
+  @@map("oauth_states")
 }
 
 model SocialAccount {
@@ -114,6 +125,7 @@ model SocialAccount {
   targets               PostPlatform[]
 
   @@unique([organizationId, platform, externalAccountId])
+  @@map("social_accounts")
 }
 
 model Post {
@@ -129,6 +141,7 @@ model Post {
   media          PostMedia[]
 
   @@index([organizationId, createdAt])
+  @@map("posts")
 }
 
 model PostPlatform {
@@ -149,6 +162,7 @@ model PostPlatform {
 
   @@unique([postId, socialAccountId])
   @@index([status, scheduledAt])
+  @@map("post_platforms")
 }
 
 model Media {
@@ -163,6 +177,8 @@ model Media {
   createdById     String
   organization    Organization  @relation(fields: [organizationId], references: [id])
   posts           PostMedia[]
+
+  @@map("media")
 }
 
 model PostMedia {
@@ -173,6 +189,7 @@ model PostMedia {
   media     Media  @relation(fields: [mediaId], references: [id])
 
   @@id([postId, mediaId])
+  @@map("post_media")
 }
 
 model PublishingLog {
@@ -185,6 +202,8 @@ model PublishingLog {
   startedAt      DateTime      @default(now())
   completedAt    DateTime?
   target         PostPlatform  @relation(fields: [postPlatformId], references: [id], onDelete: Cascade)
+
+  @@map("publishing_logs")
 }
 
 model ApprovalLog {
@@ -197,4 +216,5 @@ model ApprovalLog {
   organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
 
   @@index([organizationId])
+  @@map("approval_logs")
 }
