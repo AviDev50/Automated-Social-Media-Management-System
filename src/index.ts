@@ -5,6 +5,8 @@ import cookieParser from "cookie-parser";
 
 import { env } from "./config/env.js";
 import authRoutes from "./modules/auth/auth.routes.js";
+import adminCustomerRoutes from "./modules/adminCustomer/adminCustomer.routes.js";
+import customerProfileRoutes from "./modules/customerProfile/customerProfile.routes.js";
 
 const app = express();
 
@@ -23,6 +25,8 @@ app.get("/health", (_req: Request, res: Response) => {
 
 // Routes
 app.use("/api/v1/auth", authRoutes);
+app.use("/api/v1/admin/customers", adminCustomerRoutes);
+app.use("/api/v1/customer/profile", customerProfileRoutes);
 
 // 404 + fallback error handler
 app.use((_req: Request, res: Response) => {
