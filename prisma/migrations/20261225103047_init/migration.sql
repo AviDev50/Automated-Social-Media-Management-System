@@ -1,54 +1,59 @@
 -- CreateTable
-CREATE TABLE `Organization` (
+CREATE TABLE `organizations` (
     `id` VARCHAR(191) NOT NULL,
     `name` VARCHAR(191) NOT NULL,
     `timezone` VARCHAR(191) NOT NULL DEFAULT 'Asia/Kolkata',
+    `status` ENUM('PENDING', 'APPROVED', 'REJECTED', 'SUSPENDED') NOT NULL DEFAULT 'PENDING',
+    `approvedById` VARCHAR(191) NULL,
+    `approvedAt` DATETIME(3) NULL,
+    `rejectedReason` VARCHAR(191) NULL,
     `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
 
     PRIMARY KEY (`id`)
 ) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 
 -- CreateTable
-CREATE TABLE `User` (
+CREATE TABLE `users` (
     `id` VARCHAR(191) NOT NULL,
     `name` VARCHAR(191) NOT NULL,
     `email` VARCHAR(191) NOT NULL,
     `passwordHash` VARCHAR(191) NOT NULL,
     `isActive` BOOLEAN NOT NULL DEFAULT true,
+    `isSuperAdmin` BOOLEAN NOT NULL DEFAULT false,
     `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
     `updatedAt` DATETIME(3) NOT NULL,
 
-    UNIQUE INDEX `User_email_key`(`email`),
+    UNIQUE INDEX `users_email_key`(`email`),
     PRIMARY KEY (`id`)
 ) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 
 -- CreateTable
-CREATE TABLE `Membership` (
+CREATE TABLE `memberships` (
     `userId` VARCHAR(191) NOT NULL,
     `organizationId` VARCHAR(191) NOT NULL,
-    `role` ENUM('ADMIN', 'CONTENT_MANAGER') NOT NULL,
+    `role` ENUM('OWNER') NOT NULL,
 
     PRIMARY KEY (`userId`, `organizationId`)
 ) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 
 -- CreateTable
-CREATE TABLE `RefreshToken` (
+CREATE TABLE `refresh_tokens` (
     `id` VARCHAR(191) NOT NULL,
     `userId` VARCHAR(191) NOT NULL,
-    `organizationId` VARCHAR(191) NOT NULL,
+    `organizationId` VARCHAR(191) NULL,
     `familyId` VARCHAR(191) NOT NULL,
     `tokenHash` VARCHAR(191) NOT NULL,
     `expiresAt` DATETIME(3) NOT NULL,
     `revokedAt` DATETIME(3) NULL,
     `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
 
-    UNIQUE INDEX `RefreshToken_tokenHash_key`(`tokenHash`),
-    INDEX `RefreshToken_familyId_idx`(`familyId`),
+    UNIQUE INDEX `refresh_tokens_tokenHash_key`(`tokenHash`),
+    INDEX `refresh_tokens_familyId_idx`(`familyId`),
     PRIMARY KEY (`id`)
 ) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 
 -- CreateTable
-CREATE TABLE `OAuthState` (
+CREATE TABLE `oauth_states` (
     `stateHash` VARCHAR(191) NOT NULL,
     `userId` VARCHAR(191) NOT NULL,
     `organizationId` VARCHAR(191) NOT NULL,
@@ -59,7 +64,7 @@ CREATE TABLE `OAuthState` (
 ) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 
 -- CreateTable
-CREATE TABLE `SocialAccount` (
+CREATE TABLE `social_accounts` (
     `id` VARCHAR(191) NOT NULL,
     `organizationId` VARCHAR(191) NOT NULL,
     `platform` ENUM('FACEBOOK', 'INSTAGRAM', 'LINKEDIN') NOT NULL,
@@ -73,12 +78,12 @@ CREATE TABLE `SocialAccount` (
     `isActive` BOOLEAN NOT NULL DEFAULT true,
     `connectedById` VARCHAR(191) NOT NULL,
 
-    UNIQUE INDEX `SocialAccount_organizationId_platform_externalAccountId_key`(`organizationId`, `platform`, `externalAccountId`),
+    UNIQUE INDEX `social_accounts_organizationId_platform_externalAccountId_key`(`organizationId`, `platform`, `externalAccountId`),
     PRIMARY KEY (`id`)
 ) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 
 -- CreateTable
-CREATE TABLE `Post` (
+CREATE TABLE `posts` (
     `id` VARCHAR(191) NOT NULL,
     `organizationId` VARCHAR(191) NOT NULL,
     `createdById` VARCHAR(191) NOT NULL,
@@ -87,12 +92,12 @@ CREATE TABLE `Post` (
     `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
     `updatedAt` DATETIME(3) NOT NULL,
 
-    INDEX `Post_organizationId_createdAt_idx`(`organizationId`, `createdAt`),
+    INDEX `posts_organizationId_createdAt_idx`(`organizationId`, `createdAt`),
     PRIMARY KEY (`id`)
 ) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 
 -- CreateTable
-CREATE TABLE `PostPlatform` (
+CREATE TABLE `post_platforms` (
     `id` VARCHAR(191) NOT NULL,
     `postId` VARCHAR(191) NOT NULL,
     `socialAccountId` VARCHAR(191) NOT NULL,
@@ -105,16 +110,16 @@ CREATE TABLE `PostPlatform` (
     `externalPostId` VARCHAR(191) NULL,
     `lastError` TEXT NULL,
 
-    INDEX `PostPlatform_status_scheduledAt_idx`(`status`, `scheduledAt`),
-    UNIQUE INDEX `PostPlatform_postId_socialAccountId_key`(`postId`, `socialAccountId`),
+    INDEX `post_platforms_status_scheduledAt_idx`(`status`, `scheduledAt`),
+    UNIQUE INDEX `post_platforms_postId_socialAccountId_key`(`postId`, `socialAccountId`),
     PRIMARY KEY (`id`)
 ) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 
 -- CreateTable
-CREATE TABLE `Media` (
+CREATE TABLE `media` (
     `id` VARCHAR(191) NOT NULL,
     `organizationId` VARCHAR(191) NOT NULL,
-    `provider` ENUM('CLOUDINARY', 'GOOGLE_DRIVE', 'EXTERNAL') NOT NULL,
+    `provider` ENUM('CLOUDINARY') NOT NULL,
     `providerAssetId` VARCHAR(191) NULL,
     `url` TEXT NOT NULL,
     `mimeType` VARCHAR(191) NOT NULL,
@@ -126,7 +131,7 @@ CREATE TABLE `Media` (
 ) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 
 -- CreateTable
-CREATE TABLE `PostMedia` (
+CREATE TABLE `post_media` (
     `postId` VARCHAR(191) NOT NULL,
     `mediaId` VARCHAR(191) NOT NULL,
     `sortOrder` INTEGER NOT NULL DEFAULT 0,
@@ -135,7 +140,7 @@ CREATE TABLE `PostMedia` (
 ) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 
 -- CreateTable
-CREATE TABLE `PublishingLog` (
+CREATE TABLE `publishing_logs` (
     `id` VARCHAR(191) NOT NULL,
     `postPlatformId` VARCHAR(191) NOT NULL,
     `attemptNumber` INTEGER NOT NULL,
@@ -148,35 +153,51 @@ CREATE TABLE `PublishingLog` (
     PRIMARY KEY (`id`)
 ) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 
--- AddForeignKey
-ALTER TABLE `Membership` ADD CONSTRAINT `Membership_userId_fkey` FOREIGN KEY (`userId`) REFERENCES `User`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+-- CreateTable
+CREATE TABLE `approval_logs` (
+    `id` VARCHAR(191) NOT NULL,
+    `organizationId` VARCHAR(191) NOT NULL,
+    `adminId` VARCHAR(191) NOT NULL,
+    `action` ENUM('PENDING', 'APPROVED', 'REJECTED', 'SUSPENDED') NOT NULL,
+    `reason` VARCHAR(191) NULL,
+    `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+
+    INDEX `approval_logs_organizationId_idx`(`organizationId`),
+    PRIMARY KEY (`id`)
+) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 
 -- AddForeignKey
-ALTER TABLE `Membership` ADD CONSTRAINT `Membership_organizationId_fkey` FOREIGN KEY (`organizationId`) REFERENCES `Organization`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+ALTER TABLE `memberships` ADD CONSTRAINT `memberships_userId_fkey` FOREIGN KEY (`userId`) REFERENCES `users`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
 
 -- AddForeignKey
-ALTER TABLE `RefreshToken` ADD CONSTRAINT `RefreshToken_userId_fkey` FOREIGN KEY (`userId`) REFERENCES `User`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+ALTER TABLE `memberships` ADD CONSTRAINT `memberships_organizationId_fkey` FOREIGN KEY (`organizationId`) REFERENCES `organizations`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
 
 -- AddForeignKey
-ALTER TABLE `SocialAccount` ADD CONSTRAINT `SocialAccount_organizationId_fkey` FOREIGN KEY (`organizationId`) REFERENCES `Organization`(`id`) ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE `refresh_tokens` ADD CONSTRAINT `refresh_tokens_userId_fkey` FOREIGN KEY (`userId`) REFERENCES `users`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
 
 -- AddForeignKey
-ALTER TABLE `Post` ADD CONSTRAINT `Post_organizationId_fkey` FOREIGN KEY (`organizationId`) REFERENCES `Organization`(`id`) ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE `social_accounts` ADD CONSTRAINT `social_accounts_organizationId_fkey` FOREIGN KEY (`organizationId`) REFERENCES `organizations`(`id`) ON DELETE RESTRICT ON UPDATE CASCADE;
 
 -- AddForeignKey
-ALTER TABLE `PostPlatform` ADD CONSTRAINT `PostPlatform_postId_fkey` FOREIGN KEY (`postId`) REFERENCES `Post`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+ALTER TABLE `posts` ADD CONSTRAINT `posts_organizationId_fkey` FOREIGN KEY (`organizationId`) REFERENCES `organizations`(`id`) ON DELETE RESTRICT ON UPDATE CASCADE;
 
 -- AddForeignKey
-ALTER TABLE `PostPlatform` ADD CONSTRAINT `PostPlatform_socialAccountId_fkey` FOREIGN KEY (`socialAccountId`) REFERENCES `SocialAccount`(`id`) ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE `post_platforms` ADD CONSTRAINT `post_platforms_postId_fkey` FOREIGN KEY (`postId`) REFERENCES `posts`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
 
 -- AddForeignKey
-ALTER TABLE `Media` ADD CONSTRAINT `Media_organizationId_fkey` FOREIGN KEY (`organizationId`) REFERENCES `Organization`(`id`) ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE `post_platforms` ADD CONSTRAINT `post_platforms_socialAccountId_fkey` FOREIGN KEY (`socialAccountId`) REFERENCES `social_accounts`(`id`) ON DELETE RESTRICT ON UPDATE CASCADE;
 
 -- AddForeignKey
-ALTER TABLE `PostMedia` ADD CONSTRAINT `PostMedia_postId_fkey` FOREIGN KEY (`postId`) REFERENCES `Post`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+ALTER TABLE `media` ADD CONSTRAINT `media_organizationId_fkey` FOREIGN KEY (`organizationId`) REFERENCES `organizations`(`id`) ON DELETE RESTRICT ON UPDATE CASCADE;
 
 -- AddForeignKey
-ALTER TABLE `PostMedia` ADD CONSTRAINT `PostMedia_mediaId_fkey` FOREIGN KEY (`mediaId`) REFERENCES `Media`(`id`) ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE `post_media` ADD CONSTRAINT `post_media_postId_fkey` FOREIGN KEY (`postId`) REFERENCES `posts`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
 
 -- AddForeignKey
-ALTER TABLE `PublishingLog` ADD CONSTRAINT `PublishingLog_postPlatformId_fkey` FOREIGN KEY (`postPlatformId`) REFERENCES `PostPlatform`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+ALTER TABLE `post_media` ADD CONSTRAINT `post_media_mediaId_fkey` FOREIGN KEY (`mediaId`) REFERENCES `media`(`id`) ON DELETE RESTRICT ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE `publishing_logs` ADD CONSTRAINT `publishing_logs_postPlatformId_fkey` FOREIGN KEY (`postPlatformId`) REFERENCES `post_platforms`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE `approval_logs` ADD CONSTRAINT `approval_logs_organizationId_fkey` FOREIGN KEY (`organizationId`) REFERENCES `organizations`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
