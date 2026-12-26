@@ -1,0 +1,564 @@
+{
+  "info": {
+    "name": "SMMS Backend SaaS API",
+    "description": "Complete Postman v2.1 collection for SMMS Backend (Auth, Admin Customer Approval, Customer Profile, BYOK Integrations, OAuth Social Accounts, Cloudinary Signed Media, Posts & Scheduling).\n\nWorkflow:\n1. Run Admin Login (saves {{adminToken}})\n2. Register Customer -> Admin List Customers -> Approve Customer\n3. Run Customer Login (saves {{customerToken}})\n4. Configure Cloudinary / Meta / LinkedIn keys\n5. Get Redirect URIs -> Connect Meta / LinkedIn OAuth\n6. Get Cloudinary Upload Signature -> Upload directly to Cloudinary -> Register Media\n7. Create Scheduled / Draft Post -> Track / Reschedule / Cancel",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:4000", "type": "string" },
+    { "key": "adminEmail", "value": "admin@ssms.com", "type": "string" },
+    { "key": "adminPassword", "value": "", "type": "string" },
+    { "key": "customerEmail", "value": "customer@example.com", "type": "string" },
+    { "key": "customerPassword", "value": "Password@123", "type": "string" },
+    { "key": "adminToken", "value": "", "type": "string" },
+    { "key": "customerToken", "value": "", "type": "string" },
+    { "key": "customerRefreshToken", "value": "", "type": "string" },
+    { "key": "customerId", "value": "", "type": "string" },
+    { "key": "socialAccountId", "value": "", "type": "string" },
+    { "key": "mediaId", "value": "", "type": "string" },
+    { "key": "postId", "value": "", "type": "string" },
+    { "key": "targetId", "value": "", "type": "string" },
+    { "key": "scheduledAt", "value": "2026-12-30T10:00:00.000Z", "type": "string" }
+  ],
+  "item": [
+    {
+      "name": "01 - Health",
+      "item": [
+        {
+          "name": "Health Check",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/health"
+          }
+        }
+      ]
+    },
+    {
+      "name": "02 - Auth",
+      "item": [
+        {
+          "name": "Register Customer",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Acme Marketing\",\n  \"email\": \"{{customerEmail}}\",\n  \"password\": \"{{customerPassword}}\"\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/auth/register"
+          }
+        },
+        {
+          "name": "Admin Login (Saves adminToken)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "if (json?.data?.accessToken) {",
+                  "  pm.collectionVariables.set('adminToken', json.data.accessToken);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{adminEmail}}\",\n  \"password\": \"{{adminPassword}}\"\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/auth/login",
+            "description": "Use your seeded admin email/password from .env (set adminPassword in collection variables)."
+          }
+        },
+        {
+          "name": "Customer Login (Saves customerToken)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "if (json?.data?.accessToken) {",
+                  "  pm.collectionVariables.set('customerToken', json.data.accessToken);",
+                  "}",
+                  "if (json?.data?.refreshToken) {",
+                  "  pm.collectionVariables.set('customerRefreshToken', json.data.refreshToken);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "x-client-type", "value": "mobile", "description": "Returns refreshToken in JSON body so Postman can save it easily." }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{customerEmail}}\",\n  \"password\": \"{{customerPassword}}\"\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/auth/login"
+          }
+        },
+        {
+          "name": "Refresh Token",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "if (json?.data?.accessToken) {",
+                  "  pm.collectionVariables.set('customerToken', json.data.accessToken);",
+                  "}",
+                  "if (json?.data?.refreshToken) {",
+                  "  pm.collectionVariables.set('customerRefreshToken', json.data.refreshToken);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"refreshToken\": \"{{customerRefreshToken}}\"\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/auth/refresh"
+          }
+        },
+        {
+          "name": "Get Me (Customer)",
+          "request": {
+            "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{customerToken}}", "type": "string" }] },
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/auth/me"
+          }
+        },
+        {
+          "name": "Logout",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"refreshToken\": \"{{customerRefreshToken}}\"\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/auth/logout"
+          }
+        }
+      ]
+    },
+    {
+      "name": "03 - Admin Customers",
+      "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{adminToken}}", "type": "string" }] },
+      "item": [
+        {
+          "name": "List Customers (Filter by status)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "const first = json?.data?.[0];",
+                  "if (first?.id) pm.collectionVariables.set('customerId', first.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/customers?page=1&limit=20",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "admin", "customers"],
+              "query": [
+                { "key": "status", "value": "PENDING", "disabled": true },
+                { "key": "page", "value": "1" },
+                { "key": "limit", "value": "20" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get Customer By ID",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/admin/customers/{{customerId}}"
+          }
+        },
+        {
+          "name": "Update Customer",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Acme Marketing Updated\"\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/admin/customers/{{customerId}}"
+          }
+        },
+        {
+          "name": "Approve Customer",
+          "request": {
+            "method": "PATCH",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/admin/customers/{{customerId}}/approve"
+          }
+        },
+        {
+          "name": "Reject Customer",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason\": \"Incomplete business details\"\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/admin/customers/{{customerId}}/reject"
+          }
+        },
+        {
+          "name": "Suspend / Reactivate Customer",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"SUSPENDED\"\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/admin/customers/{{customerId}}/status"
+          }
+        }
+      ]
+    },
+    {
+      "name": "04 - Customer Profile",
+      "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{customerToken}}", "type": "string" }] },
+      "item": [
+        {
+          "name": "Get Profile",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/customer/profile"
+          }
+        },
+        {
+          "name": "Update Profile",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Acme Marketing Team\"\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/customer/profile"
+          }
+        },
+        {
+          "name": "Change Password",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"currentPassword\": \"{{customerPassword}}\",\n  \"newPassword\": \"NewPassword@123\"\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/customer/profile/password"
+          }
+        }
+      ]
+    },
+    {
+      "name": "05 - Customer Integrations (BYOK Keys)",
+      "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{customerToken}}", "type": "string" }] },
+      "item": [
+        {
+          "name": "List Integrations",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/customer/integrations"
+          }
+        },
+        {
+          "name": "Save & Verify Cloudinary Keys",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"cloudName\": \"YOUR_CLOUD_NAME\",\n  \"apiKey\": \"YOUR_API_KEY\",\n  \"apiSecret\": \"YOUR_API_SECRET\",\n  \"folderPrefix\": \"smms\"\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/customer/integrations/cloudinary"
+          }
+        },
+        {
+          "name": "Save & Verify Meta App Keys",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"appId\": \"YOUR_META_APP_ID\",\n  \"appSecret\": \"YOUR_META_APP_SECRET\"\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/customer/integrations/meta"
+          }
+        },
+        {
+          "name": "Save LinkedIn App Keys",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"clientId\": \"YOUR_LINKEDIN_CLIENT_ID\",\n  \"clientSecret\": \"YOUR_LINKEDIN_CLIENT_SECRET\"\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/customer/integrations/linkedin"
+          }
+        },
+        {
+          "name": "Re-verify Integration (CLOUDINARY | META | LINKEDIN)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/customer/integrations/CLOUDINARY/verify"
+          }
+        },
+        {
+          "name": "Delete Integration",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/customer/integrations/CLOUDINARY"
+          }
+        }
+      ]
+    },
+    {
+      "name": "06 - Social Accounts (OAuth)",
+      "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{customerToken}}", "type": "string" }] },
+      "item": [
+        {
+          "name": "Get OAuth Redirect URIs",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/customer/social-accounts/redirect-uris"
+          }
+        },
+        {
+          "name": "List Connected Social Accounts",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "const first = json?.data?.[0];",
+                  "if (first?.id) pm.collectionVariables.set('socialAccountId', first.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/customer/social-accounts"
+          }
+        },
+        {
+          "name": "Connect Meta (Facebook + Instagram OAuth URL)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/customer/social-accounts/meta/connect",
+            "description": "Open the returned data.authorizeUrl in a browser to complete Facebook/Instagram login & Page selection."
+          }
+        },
+        {
+          "name": "Connect LinkedIn (OAuth URL)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/customer/social-accounts/linkedin/connect",
+            "description": "Open the returned data.authorizeUrl in a browser to complete LinkedIn login."
+          }
+        },
+        {
+          "name": "Disconnect Social Account",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/customer/social-accounts/{{socialAccountId}}"
+          }
+        }
+      ]
+    },
+    {
+      "name": "07 - Media (Cloudinary)",
+      "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{customerToken}}", "type": "string" }] },
+      "item": [
+        {
+          "name": "Get Cloudinary Signed Upload Payload",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"resourceType\": \"image\"\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/customer/media/upload-signature",
+            "description": "resourceType can be 'image' or 'video'. Frontend uploads directly to returned uploadUrl using apiKey, timestamp, folder, and signature."
+          }
+        },
+        {
+          "name": "Register Uploaded Media",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "if (json?.data?.id) pm.collectionVariables.set('mediaId', json.data.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"providerAssetId\": \"smms/orgId/images/sample\",\n  \"url\": \"https://res.cloudinary.com/YOUR_CLOUD_NAME/image/upload/v123/smms/orgId/images/sample.jpg\",\n  \"mimeType\": \"image/jpeg\",\n  \"sizeBytes\": 245000\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/customer/media"
+          }
+        },
+        {
+          "name": "List Media Library",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/customer/media"
+          }
+        },
+        {
+          "name": "Delete Media",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/customer/media/{{mediaId}}"
+          }
+        }
+      ]
+    },
+    {
+      "name": "08 - Posts & Scheduling",
+      "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{customerToken}}", "type": "string" }] },
+      "item": [
+        {
+          "name": "Create Scheduled Post",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "if (json?.data?.id) pm.collectionVariables.set('postId', json.data.id);",
+                  "if (json?.data?.targets?.[0]?.id) pm.collectionVariables.set('targetId', json.data.targets[0].id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"New Year Launch Post\",\n  \"content\": \"Launching something big soon! #saas #launch\",\n  \"mediaIds\": [\"{{mediaId}}\"],\n  \"mode\": \"SCHEDULED\",\n  \"scheduledAt\": \"{{scheduledAt}}\",\n  \"targets\": [\n    {\n      \"socialAccountId\": \"{{socialAccountId}}\"\n    }\n  ]\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/customer/posts",
+            "description": "Use ISO UTC timestamp in scheduledAt (must be in the future). Instagram requires at least 1 mediaId."
+          }
+        },
+        {
+          "name": "Create Draft Post",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Draft Announcement\",\n  \"content\": \"Draft caption text\",\n  \"mediaIds\": [],\n  \"mode\": \"DRAFT\",\n  \"targets\": [\n    {\n      \"socialAccountId\": \"{{socialAccountId}}\"\n    }\n  ]\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/customer/posts"
+          }
+        },
+        {
+          "name": "List Posts",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/customer/posts"
+          }
+        },
+        {
+          "name": "Get Post By ID (with Publishing Logs)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/customer/posts/{{postId}}"
+          }
+        },
+        {
+          "name": "Reschedule Target",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"scheduledAt\": \"2026-12-31T12:00:00.000Z\"\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/customer/posts/{{postId}}/targets/{{targetId}}/reschedule"
+          }
+        },
+        {
+          "name": "Cancel Target",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/customer/posts/{{postId}}/targets/{{targetId}}/cancel"
+          }
+        },
+        {
+          "name": "Delete Post",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/customer/posts/{{postId}}"
+          }
+        }
+      ]
+    }
+  ]
+}
