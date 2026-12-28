@@ -1,6 +1,7 @@
 import { Request, Response } from "express";
 import { z } from "zod";
 import * as integrationService from "./integration.service.js";
+import { getIntegrationGuide, streamGuidePdf } from "./integrationGuide.service.js";
 import { handleError } from "../../utils/error.js";
 
 const providerSchema = z.enum(["CLOUDINARY", "META", "LINKEDIN"]);
@@ -91,6 +92,31 @@ export async function deleteIntegration(req: Request, res: Response) {
     const provider = providerSchema.parse(String(req.params.provider).toUpperCase());
     await integrationService.deleteIntegrationService(req.auth!.organizationId!, provider);
     return res.status(200).json({ message: `${provider} integration removed` });
+  } catch (error) {
+    return handleError(res, error);
+  }
+}
+
+export function getGuideJson(req: Request, res: Response) {
+  try {
+    const provider = providerSchema.parse(String(req.params.provider).toUpperCase());
+    return res.status(200).json({ data: getIntegrationGuide(provider) });
+  } catch (error) {
+    return handleError(res, error);
+  }
+}
+
+export function downloadGuidePdf(req: Request, res: Response) {
+  try {
+    const provider = providerSchema.parse(String(req.params.provider).toUpperCase());
+    const guide = getIntegrationGuide(provider);
+    const filename = `${provider.toLowerCase()}-setup-guide.pdf`;
+
+    res.setHeader("Content-Type", "application/pdf");
+    res.setHeader("Content-Disposition", `attachment; filename="${filename}"`);
+    res.setHeader("Cache-Control", "private, max-age=3600");
+
+    streamGuidePdf(guide, res);
   } catch (error) {
     return handleError(res, error);
   }

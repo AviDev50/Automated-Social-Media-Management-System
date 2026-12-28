@@ -349,6 +349,38 @@
             "header": [],
             "url": "{{baseUrl}}/api/v1/customer/integrations/CLOUDINARY"
           }
+        },
+        {
+          "name": "Get Setup Guide JSON (CLOUDINARY | META | LINKEDIN)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/customer/integrations/guides/META"
+          }
+        },
+        {
+          "name": "Download Setup Guide PDF - Cloudinary",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/customer/integrations/guides/CLOUDINARY/pdf"
+          }
+        },
+        {
+          "name": "Download Setup Guide PDF - Meta",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/customer/integrations/guides/META/pdf"
+          }
+        },
+        {
+          "name": "Download Setup Guide PDF - LinkedIn",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/customer/integrations/guides/LINKEDIN/pdf"
+          }
         }
       ]
     },
