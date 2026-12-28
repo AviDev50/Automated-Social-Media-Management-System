@@ -28,6 +28,18 @@ enum MediaProvider {
   CLOUDINARY
 }
 
+enum IntegrationProvider {
+  CLOUDINARY
+  META
+  LINKEDIN
+}
+
+enum IntegrationStatus {
+  PENDING
+  ACTIVE
+  INVALID
+}
+
 enum PublishStatus {
   DRAFT
   SCHEDULED
@@ -51,6 +63,7 @@ model Organization {
   memberships    Membership[]
   approvalLogs   ApprovalLog[]
   socialAccounts SocialAccount[]
+  integrations   OrganizationIntegration[]
   posts          Post[]
   media          Media[]
 
@@ -217,4 +230,22 @@ model ApprovalLog {
 
   @@index([organizationId])
   @@map("approval_logs")
+}
+
+model OrganizationIntegration {
+  id                   String              @id @default(cuid())
+  organizationId       String
+  provider             IntegrationProvider
+  credentialsEncrypted String              @db.Text
+  metadata             Json?
+  status               IntegrationStatus   @default(PENDING)
+  lastVerifiedAt       DateTime?
+  lastError            String?             @db.Text
+  updatedById          String
+  createdAt            DateTime            @default(now())
+  updatedAt            DateTime            @updatedAt
+  organization         Organization        @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@unique([organizationId, provider])
+  @@map("organization_integrations")
 }

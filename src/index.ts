@@ -7,6 +7,10 @@ import { env } from "./config/env.js";
 import authRoutes from "./modules/auth/auth.routes.js";
 import adminCustomerRoutes from "./modules/adminCustomer/adminCustomer.routes.js";
 import customerProfileRoutes from "./modules/customerProfile/customerProfile.routes.js";
+import integrationRoutes from "./modules/integration/integration.routes.js";
+import socialAccountRoutes from "./modules/socialAccount/socialAccount.routes.js";
+import mediaRoutes from "./modules/media/media.routes.js";
+import postRoutes from "./modules/post/post.routes.js";
 
 const app = express();
 
@@ -27,6 +31,10 @@ app.get("/health", (_req: Request, res: Response) => {
 app.use("/api/v1/auth", authRoutes);
 app.use("/api/v1/admin/customers", adminCustomerRoutes);
 app.use("/api/v1/customer/profile", customerProfileRoutes);
+app.use("/api/v1/customer/integrations", integrationRoutes);
+app.use("/api/v1/customer/social-accounts", socialAccountRoutes);
+app.use("/api/v1/customer/media", mediaRoutes);
+app.use("/api/v1/customer/posts", postRoutes);
 
 // 404 + fallback error handler
 app.use((_req: Request, res: Response) => {
