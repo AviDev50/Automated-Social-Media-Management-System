@@ -14,6 +14,7 @@ export const env = z
     ACCESS_TOKEN_TTL_SECONDS: z.coerce.number().int().positive().default(900),
     REFRESH_TOKEN_TTL_DAYS: z.coerce.number().int().positive().default(30),
     CORS_ORIGIN: z.string().url(),
+    MOBILE_REDIRECT_URI: z.string().url().optional(),
     APP_BASE_URL: z.string().url().default('http://localhost:4000'),
     META_GRAPH_VERSION: z.string().min(2).default('v21.0'),
     TRUST_PROXY: z.coerce.number().int().min(0).default(0),

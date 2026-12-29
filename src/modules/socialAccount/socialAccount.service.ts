@@ -10,8 +10,14 @@ import {
   MetaCredentials,
 } from "../integration/integration.service.js";
 
+export type OAuthClientType = "web" | "mobile";
+
 const STATE_TTL_MS = 10 * 60 * 1000;
 const REQUEST_TIMEOUT_MS = 10_000;
+
+export function getClientTypeFromState(rawState: unknown): OAuthClientType {
+  return typeof rawState === "string" && rawState.startsWith("m.") ? "mobile" : "web";
+}
 
 const META_SCOPES = [
   "pages_show_list",
@@ -51,8 +57,14 @@ async function fetchJsonWithTimeout<T>(url: string, init?: RequestInit, provider
   }
 }
 
-async function createOAuthState(userId: string, organizationId: string, platform: Platform) {
-  const rawState = randomBytes(32).toString("base64url");
+async function createOAuthState(
+  userId: string,
+  organizationId: string,
+  platform: Platform,
+  clientType: OAuthClientType = "web",
+) {
+  const prefix = clientType === "mobile" ? "m." : "w.";
+  const rawState = `${prefix}${randomBytes(32).toString("base64url")}`;
   await prisma.oAuthState.create({
     data: {
       stateHash: sha256(rawState),
@@ -115,9 +127,13 @@ export async function disconnectSocialAccountService(organizationId: string, id:
   if (count === 0) throw new AppError(404, "Social account not found");
 }
 
-export async function initiateMetaConnectService(userId: string, organizationId: string) {
+export async function initiateMetaConnectService(
+  userId: string,
+  organizationId: string,
+  clientType: OAuthClientType = "web",
+) {
   const creds = await getDecryptedIntegration<MetaCredentials>(organizationId, "META");
-  const state = await createOAuthState(userId, organizationId, "FACEBOOK");
+  const state = await createOAuthState(userId, organizationId, "FACEBOOK", clientType);
   const redirectUri = getMetaRedirectUri();
 
   const url = new URL(`https://www.facebook.com/${env.META_GRAPH_VERSION}/dialog/oauth`);
@@ -260,9 +276,13 @@ export async function handleMetaCallbackService(code: string, rawState: string) 
   return { connectedCount };
 }
 
-export async function initiateLinkedInConnectService(userId: string, organizationId: string) {
+export async function initiateLinkedInConnectService(
+  userId: string,
+  organizationId: string,
+  clientType: OAuthClientType = "web",
+) {
   const creds = await getDecryptedIntegration<LinkedInCredentials>(organizationId, "LINKEDIN");
-  const state = await createOAuthState(userId, organizationId, "LINKEDIN");
+  const state = await createOAuthState(userId, organizationId, "LINKEDIN", clientType);
   const redirectUri = getLinkedInRedirectUri();
 
   const url = new URL("https://www.linkedin.com/oauth/v2/authorization");
