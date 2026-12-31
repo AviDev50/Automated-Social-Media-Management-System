@@ -150,6 +150,9 @@ export function startPublishWorker() {
     }
   });
 
+  // Pick up any overdue/upcoming scheduled posts immediately on startup
+  reconcileScheduledTargets().catch((err) => console.error("Initial reconciler error:", err));
+
   const reconciler = setInterval(() => {
     reconcileScheduledTargets().catch((err) => console.error("Reconciler error:", err));
   }, RECONCILE_INTERVAL_MS);
