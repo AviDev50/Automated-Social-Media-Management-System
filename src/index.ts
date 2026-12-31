@@ -11,6 +11,7 @@ import integrationRoutes from "./modules/integration/integration.routes.js";
 import socialAccountRoutes from "./modules/socialAccount/socialAccount.routes.js";
 import mediaRoutes from "./modules/media/media.routes.js";
 import postRoutes from "./modules/post/post.routes.js";
+import { startPublishWorker } from "./workers/publish.worker.js";
 
 const app = express();
 
@@ -49,4 +50,5 @@ app.use((err: any, _req: Request, res: Response, _next: NextFunction) => {
 // Start Server
 app.listen(env.PORT, () => {
   console.log(`Server running on http://localhost:${env.PORT}`);
+  startPublishWorker();
 });
